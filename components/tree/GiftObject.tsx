@@ -4,8 +4,9 @@ import { useMemo, useRef, useState } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Gift, Star, Bell, Circle } from "lucide-react";
-import type { Gift as GiftType } from "@/types";
+import { Gift, Star, Bell, Circle, Heart } from "lucide-react";
+import type { Gift as GiftType, WishCategory } from "@/types";
+import { cn } from "@/lib/utils";
 
 const iconMap = {
     box: Gift,
@@ -14,23 +15,84 @@ const iconMap = {
     ornament: Circle,
 };
 
+const categoryMap: Record<WishCategory, string> = {
+    hope: '#06b6d4',
+    gratitude: '#f59e0b',
+    love: '#ec4899',
+    dream: '#8b5cf6',
+    regret: '#94a3b8'
+};
+
 export function GiftObject({ data }: { data: GiftType }) {
     const meshRef = useRef<THREE.Group>(null);
     const [hovered, setHover] = useState(false);
+    const [reactionCount, setReactionCount] = useState(data.reactions?.love || 0);
 
-    // Random slight rotation for variety
-    const initialRotation = useMemo(() => [
-        Math.random() * 0.5,
-        Math.random() * Math.PI * 2,
-        Math.random() * 0.5
-    ], []);
+    // Calculate age-based brightness/opacity
+    const ageFactor = useMemo(() => {
+        const ageInHours = (Date.now() - data.createdAt) / (1000 * 60 * 60);
+        return Math.max(0.6, 1 - (ageInHours / 48) * 0.4);
+    }, [data.createdAt]);
+
+    const color = data.color || categoryMap[data.category] || '#ffffff';
 
     useFrame((state) => {
         if (meshRef.current) {
-            // Gentle bobbing
+            // Gentle bobbing and rotation
             meshRef.current.position.y = data.position[1] + Math.sin(state.clock.getElapsedTime() + parseInt(data.id, 36)) * 0.05;
+            meshRef.current.rotation.y += 0.01;
         }
     });
+
+    const handleReact = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setReactionCount(prev => prev + 1);
+    };
+
+    const renderMesh = () => {
+        const scale = hovered ? 1.2 : 1;
+        const materialProps = {
+            color: color,
+            emissive: color,
+            emissiveIntensity: hovered ? 0.8 : 0.2,
+            roughness: 0.2,
+            metalness: 0.5,
+            transparent: true,
+            opacity: ageFactor
+        };
+
+        switch (data.type) {
+            case 'star':
+                return (
+                    <mesh scale={scale} onClick={() => setHover(!hovered)} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
+                        <octahedronGeometry args={[0.2, 0]} />
+                        <meshStandardMaterial {...materialProps} />
+                    </mesh>
+                );
+            case 'bell':
+                return (
+                    <mesh scale={scale} onClick={() => setHover(!hovered)} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
+                        <coneGeometry args={[0.15, 0.3, 16]} />
+                        <meshStandardMaterial {...materialProps} />
+                    </mesh>
+                );
+            case 'ornament':
+                return (
+                    <mesh scale={scale} onClick={() => setHover(!hovered)} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
+                        <dodecahedronGeometry args={[0.18, 0]} />
+                        <meshStandardMaterial {...materialProps} />
+                    </mesh>
+                );
+            case 'box':
+            default:
+                return (
+                    <mesh scale={scale} onClick={() => setHover(!hovered)} onPointerOver={() => setHover(true)} onPointerOut={() => setHover(false)}>
+                        <boxGeometry args={[0.25, 0.25, 0.25]} />
+                        <meshStandardMaterial {...materialProps} />
+                    </mesh>
+                );
+        }
+    };
 
     const Icon = iconMap[data.type] || Gift;
 
@@ -40,47 +102,37 @@ export function GiftObject({ data }: { data: GiftType }) {
             position={data.position}
             rotation={new THREE.Euler(...(data.rotation || [0, 0, 0]))}
         >
-            {/* 
-         Using an HTML Billboard for the icon is cleaner than loading 3D models for now,
-         and keeps the "flat icon" aesthetic within 3D space which acts as a nice stylistic choice.
-         Alternatively, we could use simple geometry (Box, Sphere) with colors.
-         Let's stick to the styling we had but in 3D space using <Html>.
-      */}
-            <Html
-                transform
-                occlude
-                distanceFactor={4}
-                style={{ transition: 'all 0.2s', opacity: 1, transform: hovered ? 'scale(1.2)' : 'scale(1)' }}
-            >
-                <div
-                    className="relative group cursor-pointer"
-                    onMouseEnter={() => setHover(true)}
-                    onMouseLeave={() => setHover(false)}
-                >
-                    <div
-                        className="p-2 rounded-full shadow-lg bg-gradient-to-br from-white/20 to-white/5 backdrop-blur-md border border-white/20"
-                        style={{ color: data.color }}
-                    >
-                        <Icon size={32} fill={data.type === 'star' || data.type === 'ornament' ? "currentColor" : "none"} />
-                    </div>
+            {renderMesh()}
 
-                    {/* Tooltip */}
-                    {hovered && (
-                        <div className="absolute left-1/2 -translate-x-1/2 bottom-full mb-2 w-48 p-3 rounded-xl bg-white/95 text-tree-green text-sm shadow-xl z-50 pointer-events-none">
-                            <p className="font-serif italic text-gray-800 line-clamp-4">
-                                "{data.message}"
+            {/* Tooltip - Now floats above the 3D Object */}
+            {hovered && (
+                <Html position={[0, 0.5, 0]} center distanceFactor={6} zIndexRange={[100, 0]}>
+                    <div className="w-56 p-4 rounded-xl bg-black/90 text-snow text-sm shadow-xl border border-white/10 backdrop-blur-xl animate-in fade-in zoom-in duration-200">
+                        <p className="font-serif italic text-white/90 line-clamp-4 leading-relaxed">
+                            "{data.message}"
+                        </p>
+                        {data.author && (
+                            <p className="mt-2 text-xs font-bold text-right text-white/50">
+                                — {data.author}
                             </p>
-                            {data.author && (
-                                <p className="mt-2 text-xs font-bold text-right text-gray-500">
-                                    — {data.author}
-                                </p>
-                            )}
-                        </div>
-                    )}
-                </div>
-            </Html>
+                        )}
 
-            {/* Invisible mesh for raycasting/occlusion if needed, though Html occlude handles visibility */}
+                        {/* Interaction Bar */}
+                        <div className="mt-3 pt-3 border-t border-white/10 flex justify-between items-center">
+                            <div className="text-[10px] uppercase tracking-wider text-white/40 font-bold">
+                                {data.category || 'WISH'}
+                            </div>
+                            <button
+                                onClick={handleReact}
+                                className="flex items-center gap-1 text-xs hover:text-pink-500 transition-colors cursor-pointer pointer-events-auto"
+                            >
+                                <Heart size={12} className={cn("transition-transform", reactionCount > 0 ? "fill-pink-500 text-pink-500" : "")} />
+                                {reactionCount}
+                            </button>
+                        </div>
+                    </div>
+                </Html>
+            )}
         </group>
     );
 }

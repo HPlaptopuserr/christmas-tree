@@ -1,11 +1,12 @@
 "use client";
 
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Environment, ContactShadows } from "@react-three/drei";
 import { TreeModel } from "./TreeModel";
-import { Suspense, useState } from "react";
+import { Suspense, useState, useRef } from "react";
 import { GiftObject } from "./GiftObject";
 import type { Gift } from "@/types";
+import * as THREE from "three";
 
 interface SceneProps {
     gifts?: Gift[];
@@ -15,6 +16,14 @@ interface SceneProps {
 
 function Scene({ gifts = [], onGiftPlace, placingMode }: SceneProps) {
     const [hovered, setHover] = useState(false);
+    const groupRef = useRef<THREE.Group>(null);
+
+    // Apply sway animation to the entire group (tree + gifts)
+    useFrame((state) => {
+        if (groupRef.current) {
+            groupRef.current.rotation.y = Math.sin(state.clock.getElapsedTime() * 0.1) * 0.05;
+        }
+    });
 
     return (
         <>
@@ -23,16 +32,11 @@ function Scene({ gifts = [], onGiftPlace, placingMode }: SceneProps) {
             <pointLight position={[-10, -10, -10]} intensity={0.5} />
 
             <group
+                ref={groupRef}
                 onPointerOver={() => placingMode && setHover(true)}
                 onPointerOut={() => placingMode && setHover(false)}
-                onClick={(e) => {
-                    if (placingMode) {
-                        e.stopPropagation();
-                        onGiftPlace?.([e.point.x, e.point.y, e.point.z]);
-                    }
-                }}
             >
-                <TreeModel />
+                <TreeModel onPlace={onGiftPlace} isPlacing={placingMode} />
                 {gifts.map((gift) => (
                     <GiftObject key={gift.id} data={gift} />
                 ))}

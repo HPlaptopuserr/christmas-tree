@@ -5,16 +5,17 @@ import { VirtualTree } from "@/components/tree/VirtualTree";
 import { AddGiftModal } from "@/components/features/AddGiftModal";
 import { useState } from "react";
 import { useGifts } from "@/hooks/useGifts";
-import type { GiftType } from "@/types";
+import type { GiftType, WishCategory } from "@/types";
 
 export default function Home() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPlacing, setIsPlacing] = useState(false);
-  const [pendingGift, setPendingGift] = useState<{ message: string; author: string; type: GiftType; color: string } | null>(null);
+  const [isSilentMode, setIsSilentMode] = useState(false);
+  const [pendingGift, setPendingGift] = useState<{ message: string; author: string; type: GiftType; color: string; category: WishCategory } | null>(null);
 
   const { gifts, addGift } = useGifts();
 
-  const handleModalSubmit = (data: { message: string; author: string; type: GiftType; color: string }) => {
+  const handleModalSubmit = (data: { message: string; author: string; type: GiftType; color: string; category: WishCategory }) => {
     setPendingGift(data);
     setIsModalOpen(false);
     setIsPlacing(true); // Enter placement mode
@@ -46,7 +47,7 @@ export default function Home() {
       </div>
 
       {/* Header Layer - Floats on top */}
-      <div className={`absolute top-0 left-0 w-full z-20 text-center pt-8 pb-4 transition-opacity duration-300 pointer-events-none ${isPlacing ? 'opacity-20' : 'opacity-100'} bg-gradient-to-b from-background/80 to-transparent`}>
+      <div className={`absolute top-0 left-0 w-full z-20 text-center pt-8 pb-4 transition-all duration-500 pointer-events-none bg-gradient-to-b from-background/80 to-transparent ${isSilentMode ? 'opacity-0 -translate-y-full' : 'opacity-100 translate-y-0'} ${isPlacing ? 'opacity-20' : ''}`}>
         <h1 className="text-4xl md:text-6xl font-serif font-bold text-gold tracking-wide drop-shadow-md mb-2">
           Баярын Мод
         </h1>
@@ -55,9 +56,24 @@ export default function Home() {
         </p>
       </div>
 
-      {/* Floating Action Button */}
+      {/* Silent Mode Toggle */}
       {!isPlacing && (
-        <div className="fixed bottom-8 right-8 z-50">
+        <button
+          onClick={() => setIsSilentMode(!isSilentMode)}
+          className="fixed top-8 right-8 z-50 p-3 rounded-full bg-white/5 hover:bg-white/10 backdrop-blur-md text-white/50 hover:text-white transition-all cursor-pointer"
+          title={isSilentMode ? "Show UI" : "Silent Mode"}
+        >
+          {isSilentMode ? (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></svg>
+          ) : (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></svg>
+          )}
+        </button>
+      )}
+
+      {/* Floating Action Button */}
+      {!isPlacing && !isSilentMode && (
+        <div className="fixed bottom-8 right-8 z-50 transition-transform duration-500 animate-in slide-in-from-bottom-20">
           <button
             onClick={() => setIsModalOpen(true)}
             className="bg-holiday-red hover:bg-holiday-red-dark text-snow font-bold py-4 px-8 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer"
